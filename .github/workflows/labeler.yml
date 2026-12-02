@@ -354,6 +354,16 @@ jobs:
             REASONS+=("$(printf -- '- **Unreplaced placeholder text:** Please replace the template placeholder text at the top of the PR description with your actual description and linked issue(s):\n%s' "$PLACEHOLDER_LIST")")
           fi
 
+          # Note: For simplicity, this only checks that the title starts with a
+          # bracketed tag. It does not check that the bracketed tag contains a
+          # real package name. This catches the most common mistake: no
+          # bracketed tag at all.
+          TITLE=$(jq -r '.title // ""' "$RUNNER_TEMP/pr.json")
+          TITLE_TAG_PATTERN='^[[:space:]]*\[[^]]+\]'
+          if ! [[ "$TITLE" =~ $TITLE_TAG_PATTERN ]]; then
+            REASONS+=('- **Missing package name in title:** The PR title must start with the name of the package surrounded by square brackets, e.g. `[shared_preferences] Fix a bug`. To change it, click **Edit** next to the title at the top of the PR.')
+          fi
+
           if [ "${#REASONS[@]}" -eq 0 ]; then
             echo "::notice::PR #$PR_NUMBER passed template validation."
             exit 0
