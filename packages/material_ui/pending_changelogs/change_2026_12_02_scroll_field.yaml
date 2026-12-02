@@ -1,0 +1,3 @@
+changelog: |
+  - Adds `ScrollField`, the Material 3 Expressive scroll field, for selecting a value from a finite or looping list.
+version: minor
