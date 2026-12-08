@@ -726,5 +726,193 @@ ${overrides.map((String dep) => '  $dep:\n    path: $path').join('\n')}
         ]),
       );
     });
+
+    group('pending changelogs', () {
+      /// Writes a pending changelog entry named [fileName] with [version] to
+      /// [package], and returns the file.
+      File addPendingChangelog(
+        RepositoryPackage package, {
+        String version = 'patch',
+        String fileName = 'a_change.yaml',
+      }) {
+        final File file = package.pendingChangelogsDirectory.childFile(fileName);
+        file.createSync(recursive: true);
+        file.writeAsStringSync('''
+changelog: A change.
+version: $version
+''');
+        return file;
+      }
+
+      void mockChangedFiles(List<File> files) {
+        gitProcessRunner.mockProcessesForExecutable['git-diff'] = <FakeProcessInfo>[
+          FakeProcessInfo(MockProcess(stdout: files.map((File file) => file.path).join('\n'))),
+        ];
+      }
+
+      test('includes patch pending changelog entries as targets', () async {
+        final RepositoryPackage package = createFakePackage('foo', packagesDir, version: '1.0.0');
+        mockChangedFiles(<File>[addPendingChangelog(package)]);
+
+        final List<String> output = await runCapturingPrint(runner, <String>[
+          'make-deps-path-based',
+          '--target-dependencies-with-non-breaking-updates',
+        ]);
+
+        expect(output, containsAllInOrder(<Matcher>[contains('Rewriting references to: foo...')]));
+      });
+
+      test('includes minor pending changelog entries as targets', () async {
+        final RepositoryPackage package = createFakePackage('foo', packagesDir, version: '1.0.0');
+        mockChangedFiles(<File>[addPendingChangelog(package, version: 'minor')]);
+
+        final List<String> output = await runCapturingPrint(runner, <String>[
+          'make-deps-path-based',
+          '--target-dependencies-with-non-breaking-updates',
+        ]);
+
+        expect(output, containsAllInOrder(<Matcher>[contains('Rewriting references to: foo...')]));
+      });
+
+      test('rewrites references to packages with pending changelog entries', () async {
+        final RepositoryPackage targetPackage = createFakePackage(
+          'foo',
+          packagesDir,
+          version: '1.0.0',
+        );
+        final RepositoryPackage referencingPackage = createFakePackage('bar', packagesDir);
+        addDependencies(referencingPackage, <String>['foo'], constraint: '^1.0.0');
+        mockChangedFiles(<File>[addPendingChangelog(targetPackage)]);
+
+        await runCapturingPrint(runner, <String>[
+          'make-deps-path-based',
+          '--target-dependencies-with-non-breaking-updates',
+        ]);
+
+        expect(getDependencyOverrides(referencingPackage), <String, String>{
+          'foo': '../../packages/foo',
+        });
+      });
+
+      for (final version in <String>['major', 'promote', 'skip']) {
+        test('does not include $version pending changelog entries as targets', () async {
+          final RepositoryPackage package = createFakePackage('foo', packagesDir, version: '1.0.0');
+          mockChangedFiles(<File>[addPendingChangelog(package, version: version)]);
+
+          final List<String> output = await runCapturingPrint(runner, <String>[
+            'make-deps-path-based',
+            '--target-dependencies-with-non-breaking-updates',
+          ]);
+
+          expect(
+            output,
+            containsAllInOrder(<Matcher>[
+              contains('Skipping foo; pending changelog version is $version.'),
+              contains('No target dependencies'),
+            ]),
+          );
+        });
+      }
+
+      test('ignores deleted pending changelog entries', () async {
+        final RepositoryPackage package = createFakePackage('foo', packagesDir, version: '1.0.0');
+        final File deletedEntry = package.pendingChangelogsDirectory.childFile('a_change.yaml');
+        mockChangedFiles(<File>[deletedEntry]);
+
+        final List<String> output = await runCapturingPrint(runner, <String>[
+          'make-deps-path-based',
+          '--target-dependencies-with-non-breaking-updates',
+        ]);
+
+        expect(
+          output,
+          containsAllInOrder(<Matcher>[
+            contains('Skipping ${deletedEntry.path}; deleted.'),
+            contains('No target dependencies'),
+          ]),
+        );
+      });
+
+      test('ignores the pending changelog template', () async {
+        final RepositoryPackage package = createFakePackage('foo', packagesDir, version: '1.0.0');
+        mockChangedFiles(<File>[addPendingChangelog(package, fileName: 'template.yaml')]);
+
+        final List<String> output = await runCapturingPrint(runner, <String>[
+          'make-deps-path-based',
+          '--target-dependencies-with-non-breaking-updates',
+        ]);
+
+        expect(output, containsAllInOrder(<Matcher>[contains('No target dependencies')]));
+      });
+
+      test('ignores unpublished packages', () async {
+        final RepositoryPackage package = createFakePackage(
+          'foo',
+          packagesDir,
+          version: '1.0.0',
+          publishTo: 'none',
+        );
+        mockChangedFiles(<File>[addPendingChangelog(package)]);
+
+        final List<String> output = await runCapturingPrint(runner, <String>[
+          'make-deps-path-based',
+          '--target-dependencies-with-non-breaking-updates',
+        ]);
+
+        expect(output, containsAllInOrder(<Matcher>[contains('No target dependencies')]));
+      });
+
+      test('skips malformed pending changelog entries', () async {
+        final RepositoryPackage package = createFakePackage('foo', packagesDir, version: '1.0.0');
+        final File entry = addPendingChangelog(package);
+        entry.writeAsStringSync('changelog: A change.\n');
+        mockChangedFiles(<File>[entry]);
+
+        final List<String> output = await runCapturingPrint(runner, <String>[
+          'make-deps-path-based',
+          '--target-dependencies-with-non-breaking-updates',
+        ]);
+
+        expect(
+          output,
+          containsAllInOrder(<Matcher>[
+            contains('Skipping ${entry.path}; unable to parse pending changelog entry'),
+            contains('No target dependencies'),
+          ]),
+        );
+      });
+
+      test('includes pubspec and pending changelog changes together', () async {
+        const newVersion = '1.0.1';
+        final RepositoryPackage pubspecPackage = createFakePackage(
+          'foo',
+          packagesDir,
+          version: newVersion,
+        );
+        final RepositoryPackage batchPackage = createFakePackage(
+          'bar',
+          packagesDir,
+          version: '1.0.0',
+        );
+        mockChangedFiles(<File>[pubspecPackage.pubspecFile, addPendingChangelog(batchPackage)]);
+        gitProcessRunner.mockProcessesForExecutable['git-show'] = <FakeProcessInfo>[
+          FakeProcessInfo(
+            MockProcess(
+              stdout: pubspecPackage.pubspecFile.readAsStringSync().replaceAll(newVersion, '1.0.0'),
+            ),
+          ),
+        ];
+
+        final List<String> output = await runCapturingPrint(runner, <String>[
+          'make-deps-path-based',
+          '--target-dependencies-with-non-breaking-updates',
+        ]);
+
+        expect(
+          output,
+          containsAllInOrder(<Matcher>[contains('Rewriting references to: foo, bar...')]),
+        );
+      });
+    });
   });
 }

@@ -1,5 +1,10 @@
 ## NEXT
 
+* Treats packages with added or changed `minor` or `patch` pending changelog
+  entries as targets for `make-deps-path-based
+  --target-dependencies-with-non-breaking-updates`, so that dependents of
+  batch-release packages are tested against their changes before release.
+
 * Requires `override: allow breaking change` for PRs adding or modifying a
   `version: major` pending changelog in batch-release packages, and adds
   `--ignore-breaking-changes` (deprecating `--ignore-platform-interface-breaks`).

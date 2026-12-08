@@ -42,7 +42,8 @@ class MakeDepsPathBasedCommand extends PackageCommand {
       help:
           'Causes all packages that have non-breaking version changes '
           'when compared against the git base to be treated as target '
-          'packages.\n\nOnly packages with dependency constraints that allow '
+          'packages. This includes packages with added or changed pending '
+          'changelog entries with non-breaking version changes.\n\nOnly packages with dependency constraints that allow '
           'the new version of a given target package will be updated. E.g., '
           'if package A depends on B: ^1.0.0, and B is updated from 2.0.0 to '
           '2.0.1, the dependency on B in A will not become path based.',
@@ -301,6 +302,11 @@ ${newOverrideLines.join('\n')}
   /// Returns all packages that have non-breaking published changes (i.e., a
   /// minor or bugfix version change) relative to the git comparison base.
   ///
+  /// A package has a non-breaking change if either its pubspec.yaml version
+  /// changed in a non-breaking way, or a pending changelog entry with a
+  /// non-breaking version change was added or changed (for packages that use
+  /// batch release, which don't update pubspec.yaml until the release PR).
+  ///
   /// Prints status information about what was checked for ease of auditing logs
   /// in CI.
   Future<Set<String>> _getNonBreakingUpdatePackages() async {
@@ -312,8 +318,21 @@ ${newOverrideLines.join('\n')}
     for (final String changedPath in await gitVersionFinder.getChangedFiles()) {
       // Git output always uses Posix paths.
       final List<String> allComponents = p.posix.split(changedPath);
-      // Only pubspec changes are potential publishing events.
-      if (allComponents.last != 'pubspec.yaml' || allComponents.contains('example')) {
+      if (allComponents.contains('example')) {
+        continue;
+      }
+      if (_isPendingChangelogPath(allComponents)) {
+        final String? packageName = _getNonBreakingPendingChangelogPackage(
+          changedPath,
+          allComponents,
+        );
+        if (packageName != null) {
+          changedPackages.add(packageName);
+        }
+        continue;
+      }
+      // Otherwise, only pubspec changes are potential publishing events.
+      if (allComponents.last != 'pubspec.yaml') {
         continue;
       }
       if (!allComponents.contains(packagesDir.basename)) {
@@ -341,6 +360,66 @@ ${newOverrideLines.join('\n')}
       changedPackages.add(packageName);
     }
     return changedPackages;
+  }
+
+  /// Returns true if [pathComponents] is the path to a pending changelog entry
+  /// file (i.e., a YAML file in a `pending_changelogs` directory).
+  bool _isPendingChangelogPath(List<String> pathComponents) {
+    return pathComponents.length >= 2 &&
+        pathComponents[pathComponents.length - 2] == 'pending_changelogs' &&
+        p.posix.extension(pathComponents.last) == '.yaml';
+  }
+
+  /// Returns the name of the package that the pending changelog entry at
+  /// [changedPath] belongs to if the entry describes a non-breaking version
+  /// change, or null otherwise.
+  ///
+  /// Prints the reason for skipping the entry, for ease of auditing CI logs.
+  String? _getNonBreakingPendingChangelogPackage(String changedPath, List<String> allComponents) {
+    if (!allComponents.contains(packagesDir.basename)) {
+      print('  Skipping $changedPath; not in packages directory.');
+      return null;
+    }
+    final File entryFile = packagesDir.fileSystem.file(changedPath);
+    // Release PRs delete pending changelog entries, and also update the
+    // package's pubspec.yaml, which is handled separately.
+    if (!entryFile.existsSync()) {
+      print('  Skipping $changedPath; deleted.');
+      return null;
+    }
+    if (PendingChangelogEntry.isTemplate(entryFile)) {
+      return null;
+    }
+    final package = RepositoryPackage(entryFile.parent.parent);
+    if (!package.pubspecFile.existsSync()) {
+      print('  Skipping $changedPath; not in a package.');
+      return null;
+    }
+    final Pubspec pubspec = package.parsePubspec();
+    if (pubspec.publishTo == 'none') {
+      return null;
+    }
+    final PendingChangelogEntry entry;
+    try {
+      entry = PendingChangelogEntry.parse(entryFile.readAsStringSync(), entryFile);
+    } on FormatException catch (e) {
+      // Pending changelog entries are validated by version-check, so don't
+      // fail here.
+      print('  Skipping $changedPath; unable to parse pending changelog entry: ${e.message}');
+      return null;
+    }
+    switch (entry.version) {
+      case VersionChange.minor:
+      case VersionChange.patch:
+        return pubspec.name;
+      case VersionChange.promote:
+      case VersionChange.major:
+      case VersionChange.skip:
+        // Breaking changes aren't targeted since they won't be picked up
+        // automatically, and skipped changes aren't published.
+        print('  Skipping ${pubspec.name}; pending changelog version is ${entry.version.name}.');
+        return null;
+    }
   }
 
   Future<bool> _hasNonBreakingVersionChange(RepositoryPackage package) async {
