@@ -22,6 +22,34 @@ import 'theme_data.dart';
 // Examples can assume:
 // late BuildContext context;
 
+/// The sizes of Material 3 Expressive extended floating action buttons.
+///
+/// Used by [FloatingActionButton.sizeVariant] and
+/// [FloatingActionButtonThemeData.extendedSizeVariant] when the floating
+/// action button is using [StyleVariant.material3Expressive].
+///
+/// Each size matches the height of a [FloatingActionButton] size: [small]
+/// matches the default [FloatingActionButton] (56.0 logical pixels), [medium]
+/// matches [FloatingActionButton.medium] (80.0 logical pixels), and [large]
+/// matches [FloatingActionButton.large] (96.0 logical pixels). [small] is
+/// larger than [FloatingActionButton.small], which is 40.0 logical pixels.
+///
+/// See also:
+///
+///  * The [extended floating action button specs](https://m3.material.io/components/extended-fab/specs).
+enum FloatingActionButtonSizeVariant {
+  /// A small extended floating action button, 56.0 logical pixels tall.
+  ///
+  /// This is the default size.
+  small,
+
+  /// A medium extended floating action button, 80.0 logical pixels tall.
+  medium,
+
+  /// A large extended floating action button, 96.0 logical pixels tall.
+  large,
+}
+
 /// Defines default property values for descendant [FloatingActionButton]
 /// widgets.
 ///
@@ -65,6 +93,7 @@ class FloatingActionButtonThemeData with Diagnosticable {
     this.extendedIconLabelSpacing,
     this.extendedPadding,
     this.extendedTextStyle,
+    this.extendedSizeVariant,
     this.mouseCursor,
     this.variant,
   });
@@ -147,6 +176,20 @@ class FloatingActionButtonThemeData with Diagnosticable {
   /// The text style for an extended [FloatingActionButton]'s label.
   final TextStyle? extendedTextStyle;
 
+  /// The default Material 3 Expressive size of extended
+  /// [FloatingActionButton]s.
+  ///
+  /// If null, [FloatingActionButtonSizeVariant.small] is used.
+  ///
+  /// This is only used when the floating action button is using
+  /// [StyleVariant.material3Expressive]. Otherwise, it's ignored.
+  ///
+  /// See also:
+  ///
+  ///  * [FloatingActionButton.sizeVariant], which overrides this value for a
+  ///    single extended floating action button.
+  final FloatingActionButtonSizeVariant? extendedSizeVariant;
+
   /// {@macro material_ui.RawMaterialButton.mouseCursor}
   ///
   /// If specified, overrides the default value of [FloatingActionButton.mouseCursor].
@@ -202,6 +245,7 @@ class FloatingActionButtonThemeData with Diagnosticable {
     double? extendedIconLabelSpacing,
     EdgeInsetsGeometry? extendedPadding,
     TextStyle? extendedTextStyle,
+    FloatingActionButtonSizeVariant? extendedSizeVariant,
     WidgetStateProperty<MouseCursor?>? mouseCursor,
     StyleVariant? variant,
   }) {
@@ -226,6 +270,7 @@ class FloatingActionButtonThemeData with Diagnosticable {
       extendedIconLabelSpacing: extendedIconLabelSpacing ?? this.extendedIconLabelSpacing,
       extendedPadding: extendedPadding ?? this.extendedPadding,
       extendedTextStyle: extendedTextStyle ?? this.extendedTextStyle,
+      extendedSizeVariant: extendedSizeVariant ?? this.extendedSizeVariant,
       mouseCursor: mouseCursor ?? this.mouseCursor,
       variant: variant ?? this.variant,
     );
@@ -281,6 +326,7 @@ class FloatingActionButtonThemeData with Diagnosticable {
       ),
       extendedPadding: EdgeInsetsGeometry.lerp(a?.extendedPadding, b?.extendedPadding, t),
       extendedTextStyle: TextStyle.lerp(a?.extendedTextStyle, b?.extendedTextStyle, t),
+      extendedSizeVariant: t < 0.5 ? a?.extendedSizeVariant : b?.extendedSizeVariant,
       mouseCursor: t < 0.5 ? a?.mouseCursor : b?.mouseCursor,
       variant: t < 0.5 ? a?.variant : b?.variant,
     );
@@ -307,7 +353,7 @@ class FloatingActionButtonThemeData with Diagnosticable {
     extendedSizeConstraints,
     extendedIconLabelSpacing,
     extendedPadding,
-    Object.hash(extendedTextStyle, mouseCursor, variant),
+    Object.hash(extendedTextStyle, extendedSizeVariant, mouseCursor, variant),
   );
 
   @override
@@ -339,6 +385,7 @@ class FloatingActionButtonThemeData with Diagnosticable {
         other.extendedIconLabelSpacing == extendedIconLabelSpacing &&
         other.extendedPadding == extendedPadding &&
         other.extendedTextStyle == extendedTextStyle &&
+        other.extendedSizeVariant == extendedSizeVariant &&
         other.mouseCursor == mouseCursor &&
         other.variant == variant;
   }
@@ -396,6 +443,13 @@ class FloatingActionButtonThemeData with Diagnosticable {
     );
     properties.add(
       DiagnosticsProperty<TextStyle>('extendedTextStyle', extendedTextStyle, defaultValue: null),
+    );
+    properties.add(
+      EnumProperty<FloatingActionButtonSizeVariant>(
+        'extendedSizeVariant',
+        extendedSizeVariant,
+        defaultValue: null,
+      ),
     );
     properties.add(
       DiagnosticsProperty<WidgetStateProperty<MouseCursor?>>(
