@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'app_bar/app_bar.1.dart' as app_bar_1;
 import 'badge/badge.0.dart' as badge_0;
 import 'button_style/button_style.0.dart' as button_style_0;
-import 'floating_action_button/floating_action_button.1.dart'
-    as floating_action_button_1;
+import 'floating_action_button/floating_action_button.3.dart'
+    as floating_action_button_3;
 import 'icon_button/icon_button.4.dart' as icon_button_4;
 import 'segmented_button/segmented_button.0.dart' as segmented_button_0;
 import 'card/card.2.dart' as card_2;
@@ -72,10 +72,10 @@ class ExampleApp extends StatelessWidget {
       builder: (BuildContext context) => const button_style_0.ButtonApp(),
     ),
     _Example(
-      filepath: 'floating_action_button/floating_action_button.1.dart',
+      filepath: 'floating_action_button/floating_action_button.3.dart',
       title: 'Floating action buttons',
       builder: (BuildContext context) =>
-          const floating_action_button_1.FloatingActionButtonExampleApp(),
+          const floating_action_button_3.FloatingActionButtonM3EExampleApp(),
     ),
     _Example(
       filepath: 'icon_button/icon_button.4.dart',

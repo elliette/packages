@@ -106,6 +106,21 @@ enum _FloatingActionButtonType { regular, small, medium, large, extended }
 /// [StyleVariant.material3Expressive].
 /// [FloatingActionButton.medium] always uses the Material 3 Expressive style.
 ///
+/// <callout-box>
+///
+/// This sample compares the Material 3 and Material 3 Expressive
+/// [FloatingActionButton] sizes, including [FloatingActionButton.medium],
+/// which is only available in Material 3 Expressive, as described in:
+/// https://m3.material.io/components/floating-action-button/overview.
+///
+// TODO(framework): Replace the following block with a @dartpad directive
+// when it's supported. https://github.com/dart-lang/dartdoc/issues/4123
+/// {@macro material_ui.dartpad_guide}
+///
+/// {@example /example/lib/floating_action_button/floating_action_button.3.dart#body}
+///
+/// </callout-box>
+///
 /// See also:
 ///
 ///  * [Scaffold], in which floating action buttons typically live.
