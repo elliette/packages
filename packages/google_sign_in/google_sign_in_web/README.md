@@ -49,6 +49,14 @@ You can tell `flutter run` to listen for requests in a specific host and port wi
 flutter run -d chrome --web-hostname localhost --web-port 7357
 ```
 
+Note: If Chrome blocks you from signing in with an error message like "This
+browser or app may not be secure", you can use the `web-server` device to bypass
+it, and then open `http://localhost:7357` in your browser:
+
+```sh
+flutter run -d web-server --web-hostname localhost --web-port 7357
+```
+
 ## Authentication
 
 This implementation returns false for `supportsAuthentication`, and will throw

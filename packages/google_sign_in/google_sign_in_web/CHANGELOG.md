@@ -1,5 +1,6 @@
-## NEXT
+## 1.1.4
 
+* Adds a README note about using the `web-server` device when Chrome blocks sign-in during local development.
 * Updates minimum supported SDK version to Flutter 3.44/Dart 3.12.
 
 ## 1.1.3
